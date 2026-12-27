@@ -1,6 +1,16 @@
 # OpenHW Campus Box
 
-Self-contained school LAN distribution for **OpenHW Studio**. Runs a local backend, compiler worker (with shared `ccache` + toolchains), unified LAN gateway (`openhw-gw`), MongoDB, and Caddy LAN HTTPS reverse proxy (`https://openhw.local`) while keeping student/teacher authentication anchored in OpenHW Cloud.
+Self-contained standalone school LAN distribution for **OpenHW Studio**. Runs a local backend, compiler worker (with shared `ccache` + toolchains), unified LAN gateway (`openhw-gw`), MongoDB, and Caddy LAN HTTPS reverse proxy (`https://openhw.local`) while keeping student/teacher authentication anchored in OpenHW Cloud.
+
+For a complete step-by-step walkthrough (hardware, setup, student onboarding, Cloud sync, `.exe` builds, and troubleshooting), see **[INSTRUCTIONS.md](./INSTRUCTIONS.md)**.
+
+---
+
+## Linking to `openhw-studio-backend`
+
+`openhw-campus-box` is a standalone repository that links to `openhw-studio-backend` without duplicating backend source code:
+- **Local sibling workspace (default):** place `openhw-studio-backend/`, `openhw-unified-gateway/`, and `OpenHW-studio-frontend/` alongside `openhw-campus-box/` (controlled by `CAMPUS_WORKSPACE_ROOT=..`, `BACKEND_REPO_DIR=../openhw-studio-backend`, `GATEWAY_REPO_DIR=../openhw-unified-gateway`, `CAMPUS_FRONTEND_DIST=../OpenHW-studio-frontend/dist`).
+- **Auto-clone fallback:** if `BACKEND_REPO_DIR` does not exist when running `install-campus.sh` or `install-campus.ps1`, the installer clones `BACKEND_GIT_URL` automatically.
 
 ---
 
@@ -9,7 +19,7 @@ Self-contained school LAN distribution for **OpenHW Studio**. Runs a local backe
 Best for Linux lab servers, mini-PCs, and IT-managed machines with Docker Engine + Docker Compose v2.
 
 ```bash
-cd openhw-studio-backend/campus-box
+cd openhw-campus-box
 
 # 1. Generate .env + projector-join.html + QR code (or copy .env.example to .env)
 node setup-wizard.mjs
@@ -46,28 +56,42 @@ curl -k https://openhw.local/api/health
 ### Ubuntu / Debian / Raspberry Pi OS / macOS
 
 ```bash
-cd openhw-studio-backend/campus-box
+cd openhw-campus-box
 ./install-campus.sh
 ```
 
 What it does:
 1. Checks Node.js 18+ and Docker Compose (falls back to native Node mode if Docker is not installed).
-2. On Linux, optionally installs `avahi-daemon` and `/etc/avahi/services/openhw.service` for `openhw.local`.
-3. Runs `setup-wizard.mjs` to auto-detect your LAN IP, prompt for a pairing code / Cloud public key (or Offline Demo Mode), write `.env` safely (`0600` + backup), print a terminal QR code, and generate `projector-join.html`.
-4. Optionally installs `systemd/openhw-campus.service` so the Campus Box auto-starts on boot.
+2. Ensures `openhw-studio-backend` is present at `BACKEND_REPO_DIR` (or clones `BACKEND_GIT_URL`).
+3. On Linux, optionally installs `avahi-daemon` and `/etc/avahi/services/openhw.service` for `openhw.local`.
+4. Runs `setup-wizard.mjs` to auto-detect your LAN IP, prompt for a pairing code / Cloud public key (or Offline Demo Mode), write `.env` safely (`0600` + backup), print a terminal QR code, and generate `projector-join.html`.
+5. Optionally installs `systemd/openhw-campus.service` so the Campus Box auto-starts on boot.
 
-### Windows (PowerShell)
+### Windows (PowerShell or `.exe` Installer)
 
-```powershell
-cd openhw-studio-backend\campus-box
-.\install-campus.ps1
-```
+- **PowerShell:**
+  ```powershell
+  cd openhw-campus-box
+  .\install-campus.ps1
+  ```
+  Non-interactive / demo example:
+  ```powershell
+  .\install-campus.ps1 -NonInteractive -Demo -LanIp 192.168.1.50
+  ```
+- **Windows `.exe` Installer:** Download `openhw-campus-box-setup.exe` (or portable `openhw-campus-box-win-x64.zip` with `openhw-campus-cli.exe`) from GitHub Releases.
 
-Non-interactive / demo example:
+---
 
-```powershell
-.\install-campus.ps1 -NonInteractive -Demo -LanIp 192.168.1.50
-```
+## Building `.exe` & Binary Releases
+
+- **Locally (Node 20 SEA):**
+  ```bash
+  npm run build:exe -- --dry-run          # preview bundle & SEA config
+  node scripts/build-exe.mjs --target win-x64   # requires esbuild + postject
+  ```
+- **GitHub Actions (`.github/workflows/release-exe.yml`):**
+  - Triggers on `v*` tags or `workflow_dispatch`.
+  - Runs `npm test` + `bash -n install-campus.sh`, builds `openhw-campus-cli.exe`, `openhw-campus-box-win-x64.zip`, `openhw-campus-box-setup.exe` (Inno Setup), and `openhw-campus-cli-linux-x64`, and publishes them to GitHub Releases.
 
 ---
 
@@ -81,8 +105,6 @@ Non-interactive / demo example:
 ---
 
 ## Syncing Grades & Submissions to Cloud (`sync-to-cloud.mjs`)
-
-When internet is restored, export/push cached classroom grades and submissions back to OpenHW Cloud.
 
 `sync-to-cloud.mjs` is **dry-run safe by default**:
 
@@ -101,13 +123,8 @@ Successfully synced record IDs are persisted atomically in `campus-sync-state.js
 
 ---
 
-## Troubleshooting
+## Testing
 
-- **`openhw.local` does not resolve on student laptops:**
-  - Some school Wi-Fi networks enable AP/client isolation or block multicast UDP `5353`. Have students use the direct LAN IP join URL from `projector-join.html` (`http://<LAN_IP>:5000?campus=...`), or create a local DNS A record on the school router.
-- **Browser warns about self-signed certificate on `https://openhw.local`:**
-  - Caddy uses `tls internal` for `.local` domains. Either accept the local certificate once, distribute Caddy's root CA (`campus_caddy_data` volume) via MDM/GPO, or use the plain HTTP LAN fallback (`http://<LAN_IP>`).
-- **Port `80` or `443` already in use:**
-  - Set `CAMPUS_HTTP_PORT=8080` and `CAMPUS_HTTPS_PORT=8443` in `.env` before running `docker compose up -d`.
-- **Slow first compile:**
-  - The first compile for a board family populates `campus_ccache_data`. Subsequent compiles across all students reuse the shared cache.
+```bash
+npm test
+```
