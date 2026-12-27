@@ -9,8 +9,10 @@ import {
   isPrivateIpv4,
   detectLanIps,
   pickPrimaryLanIp,
+  generateJoinCode,
   escapeEnvMultiline,
   buildCampusEnv,
+  buildCaddyfile,
   writeEnvFileSafe,
   formatJoinUrls,
   buildProjectorHtml,
@@ -21,6 +23,11 @@ import {
   batchRecords,
   syncToCloud,
 } from './sync-to-cloud.mjs';
+import {
+  parseHeartbeatArgs,
+  buildLanServerUrl,
+  sendHeartbeat,
+} from './heartbeat.mjs';
 import {
   parseBuildArgs,
   buildExecutable,
@@ -230,4 +237,92 @@ test('build-exe dry-run generates valid SEA config for Windows .exe', () => {
   assert.equal(plan.seaConfig.main, plan.bundlePath);
   assert.equal(plan.seaConfig.output, plan.blobPath);
   assert.equal(plan.seaConfig.disableExperimentalSEAWarning, true);
+});
+
+test('CAMPUS_JOIN_CODE and CAMPUS_TLS_MODE (http, internal, dns01) config & Caddyfile generation', () => {
+  const code = generateJoinCode();
+  assert.match(code, /^\d{6}$/);
+
+  const httpEnv = buildCampusEnv({ lanIp: '192.168.1.50', tlsMode: 'http', joinCode: code });
+  assert.match(httpEnv, new RegExp(`^CAMPUS_JOIN_CODE=${code}$`, 'm'));
+  assert.match(httpEnv, /^CAMPUS_TLS_MODE=http$/m);
+  assert.match(httpEnv, /^FRONTEND_URL=http:\/\/openhw\.local$/m);
+
+  const httpCaddy = buildCaddyfile({ tlsMode: 'http' });
+  assert.match(httpCaddy, /:80 \{/);
+  assert.doesNotMatch(httpCaddy, /tls internal/);
+
+  const internalCaddy = buildCaddyfile({ tlsMode: 'internal', hostname: 'openhw.local' });
+  assert.match(internalCaddy, /tls internal/);
+  assert.match(internalCaddy, /\/campus-root\.crt/);
+
+  const dnsCaddy = buildCaddyfile({ tlsMode: 'dns01', domain: 'lincoln.campus.openhw.in' });
+  assert.match(dnsCaddy, /lincoln\.campus\.openhw\.in \{/);
+  assert.match(dnsCaddy, /dns cloudflare/);
+
+  const htmlInternal = buildProjectorHtml({
+    studentJoinUrl: 'http://192.168.1.50:5000?campus=http%3A%2F%2F192.168.1.50%3A5000',
+    mdnsJoinUrl: 'https://openhw.local',
+    backendOrigin: 'http://192.168.1.50:5000',
+    mdnsOrigin: 'https://openhw.local',
+    joinCode: code,
+    tlsMode: 'internal',
+  });
+  assert.match(htmlInternal, new RegExp(code));
+  assert.match(htmlInternal, /Download School Certificate \(root\.crt\)/);
+  assert.match(htmlInternal, /\/campus-root\.crt/);
+});
+
+test('heartbeat.mjs dry-run, live POST, and offline non-fatal handling', async () => {
+  const parsed = parseHeartbeatArgs(['--lan-ip', '192.168.1.50', '--join-code', '482910', '--apply']);
+  assert.equal(parsed.dryRun, false);
+  assert.equal(parsed.campusJoinCode, '482910');
+
+  assert.equal(
+    buildLanServerUrl({ lanIp: '192.168.1.50', port: 5000, tlsMode: 'http' }),
+    'http://192.168.1.50:5000'
+  );
+  assert.equal(
+    buildLanServerUrl({ lanIp: '192.168.1.50', tlsMode: 'dns01', domain: 'school1.campus.openhw.in' }),
+    'https://school1.campus.openhw.in'
+  );
+
+  let called = 0;
+  const dryRes = await sendHeartbeat({
+    lanIp: '192.168.1.50',
+    campusBoxId: 'lab-1',
+    campusJoinCode: '482910',
+    dryRun: true,
+    fetchImpl: async () => { called += 1; return { ok: true, status: 200 }; },
+  });
+  assert.equal(dryRes.ok, true);
+  assert.equal(dryRes.dryRun, true);
+  assert.equal(called, 0);
+
+  const liveRes = await sendHeartbeat({
+    cloudUrl: 'https://cloud.example.org',
+    token: 'tok-123',
+    lanIp: '192.168.1.50',
+    campusBoxId: 'lab-1',
+    campusJoinCode: '482910',
+    dryRun: false,
+    fetchImpl: async (url, init) => {
+      called += 1;
+      assert.equal(url, 'https://cloud.example.org/api/campus/heartbeat');
+      const body = JSON.parse(init.body);
+      assert.equal(body.lanServerUrl, 'http://192.168.1.50:5000');
+      assert.equal(body.campusJoinCode, '482910');
+      return { ok: true, status: 200 };
+    },
+  });
+  assert.equal(liveRes.ok, true);
+  assert.equal(called, 1);
+
+  const offlineRes = await sendHeartbeat({
+    lanIp: '192.168.1.50',
+    dryRun: false,
+    fetchImpl: async () => { throw new Error('ECONNREFUSED'); },
+  });
+  assert.equal(offlineRes.ok, false);
+  assert.equal(offlineRes.offline, true);
 });

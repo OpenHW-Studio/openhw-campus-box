@@ -64,6 +64,9 @@ services:
       # ── Hybrid Cloud-Auth settings ──────────────────────────────
       - CAMPUS_MODE=${CAMPUS_MODE:-true}
       - CAMPUS_SERVER_ID=${CAMPUS_SERVER_ID:-school-lan-1}
+      - CAMPUS_JOIN_CODE=${CAMPUS_JOIN_CODE:-}
+      - CAMPUS_TLS_MODE=${CAMPUS_TLS_MODE:-internal}
+      - CAMPUS_DOMAIN=${CAMPUS_DOMAIN:-}
       - CAMPUS_CLOUD_PUBLIC_KEY=${CAMPUS_CLOUD_PUBLIC_KEY:-}
       - CAMPUS_JWKS_URL=${CAMPUS_JWKS_URL:-}
       - CAMPUS_JWT_ISSUER=${CAMPUS_JWT_ISSUER:-}
@@ -151,6 +154,26 @@ services:
       - SERVER_DOMAIN_NAME=local
     volumes:
       - ./avahi/openhw.service:/etc/avahi/services/openhw.service:ro
+
+  # Optional auto-heartbeat sidecar to keep Cloud classroom lanServerUrl fresh.
+  heartbeat:
+    image: node:20-alpine
+    container_name: openhw-campus-heartbeat
+    profiles: ["heartbeat"]
+    restart: unless-stopped
+    working_dir: /app
+    command: ["node", "heartbeat.mjs", "--apply", "--interval", "300"]
+    environment:
+      - CAMPUS_CLOUD_URL=${CAMPUS_CLOUD_URL:-https://openhw-studio.fossee.in}
+      - CAMPUS_SYNC_TOKEN=${CAMPUS_SYNC_TOKEN:-}
+      - CAMPUS_SERVER_ID=${CAMPUS_SERVER_ID:-school-lan-1}
+      - CAMPUS_JOIN_CODE=${CAMPUS_JOIN_CODE:-}
+      - CAMPUS_LAN_IP=${CAMPUS_LAN_IP:-}
+      - CAMPUS_TLS_MODE=${CAMPUS_TLS_MODE:-internal}
+      - CAMPUS_DOMAIN=${CAMPUS_DOMAIN:-}
+      - CAMPUS_BACKEND_PORT=${CAMPUS_BACKEND_PORT:-5000}
+    volumes:
+      - ./:/app:ro
 
 volumes:
   campus_mongodb_data:

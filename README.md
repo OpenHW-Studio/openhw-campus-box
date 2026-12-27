@@ -104,7 +104,17 @@ What it does:
 
 ---
 
-## Syncing Grades & Submissions to Cloud (`sync-to-cloud.mjs`)
+## Syncing & Auto-Heartbeat (`heartbeat.mjs` & `sync-to-cloud.mjs`)
+
+- **Auto-Heartbeat (`heartbeat.mjs`, dry-run safe by default):**
+  ```bash
+  node heartbeat.mjs --dry-run
+  node heartbeat.mjs --apply --once
+  # Or run via Docker Compose profile: docker compose --profile heartbeat up -d
+  ```
+  Reports `{ lanServerUrl, campusBoxId, campusJoinCode }` to `${CAMPUS_CLOUD_URL}/api/campus/heartbeat` (non-fatal when offline).
+
+- **Batch Grade/Submission Sync (`sync-to-cloud.mjs`, dry-run safe by default):**
 
 `sync-to-cloud.mjs` is **dry-run safe by default**:
 

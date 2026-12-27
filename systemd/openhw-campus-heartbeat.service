@@ -1,0 +1,15 @@
+[Unit]
+Description=OpenHW Campus Box Auto-Heartbeat
+After=network-online.target openhw-campus.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/openhw-campus-box
+EnvironmentFile=-/opt/openhw-campus-box/.env
+ExecStart=/usr/bin/node /opt/openhw-campus-box/heartbeat.mjs --apply --interval 300
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

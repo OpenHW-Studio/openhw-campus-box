@@ -10,6 +10,14 @@ openhw.local, openhw-campus.local {
 	tls internal
 	encode zstd gzip
 
+	handle /campus-root.crt {
+		header Content-Disposition "attachment; filename=\"openhw-campus-root.crt\""
+		header Content-Type "application/x-x509-ca-cert"
+		root * /data/caddy/pki/authorities/local
+		rewrite * /root.crt
+		file_server
+	}
+
 	handle /api/* {
 		reverse_proxy backend:5000
 	}
@@ -36,6 +44,14 @@ openhw.local, openhw-campus.local {
 # Plain HTTP fallback for direct LAN IP access (e.g. http://192.168.1.50)
 :80 {
 	encode zstd gzip
+
+	handle /campus-root.crt {
+		header Content-Disposition "attachment; filename=\"openhw-campus-root.crt\""
+		header Content-Type "application/x-x509-ca-cert"
+		root * /data/caddy/pki/authorities/local
+		rewrite * /root.crt
+		file_server
+	}
 
 	handle /api/* {
 		reverse_proxy backend:5000
