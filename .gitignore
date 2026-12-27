@@ -1,0 +1,11 @@
+.env
+.env.bak.*
+projector-join.html
+campus-backend.log
+campus-sync-queue.json
+campus-sync-state.json
+dist/
+node_modules/
+vendor/
+*.exe
+*.blob

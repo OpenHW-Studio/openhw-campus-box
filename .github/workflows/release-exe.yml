@@ -1,0 +1,108 @@
+name: Release OpenHW Campus Box (.exe & binaries)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version label (e.g. 1.0.0)'
+        required: false
+        default: '1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows .exe & Installer
+    runs-on: windows-latest
+    steps:
+      - name: Checkout openhw-campus-box
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Install SEA build tools (esbuild + postject)
+        run: npm install --no-save esbuild postject
+
+      - name: Build openhw-campus-cli.exe
+        run: node scripts/build-exe.mjs --target win-x64
+
+      - name: Create portable Windows ZIP
+        shell: pwsh
+        run: |
+          $stage = "dist/portable-win-x64"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item dist/openhw-campus-cli.exe, install-campus.ps1, docker-compose.yml, Caddyfile, .env.example, README.md $stage
+          Compress-Archive -Path "$stage/*" -DestinationPath "dist/openhw-campus-box-win-x64.zip" -Force
+
+      - name: Build Inno Setup installer (openhw-campus-box-setup.exe)
+        shell: pwsh
+        run: |
+          $ver = if ("${{ github.ref_name }}".StartsWith("v")) { "${{ github.ref_name }}".Substring(1) } else { "${{ inputs.version || '1.0.0' }}" }
+          iscc "/DMyAppVersion=$ver" scripts/installer.iss
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: campus-box-windows
+          path: |
+            dist/openhw-campus-cli.exe
+            dist/openhw-campus-box-setup.exe
+            dist/openhw-campus-box-win-x64.zip
+
+  build-linux:
+    name: Test & Build Linux Binary
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout openhw-campus-box
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run unit tests & shellcheck
+        run: |
+          npm test
+          bash -n install-campus.sh
+
+      - name: Install SEA build tools (esbuild + postject)
+        run: npm install --no-save esbuild postject
+
+      - name: Build Linux SEA binary
+        run: node scripts/build-exe.mjs --target linux-x64
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: campus-box-linux
+          path: dist/openhw-campus-cli-linux-x64
+
+  release:
+    name: Publish GitHub Release
+    needs: [build-windows, build-linux]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            artifacts/campus-box-windows/*
+            artifacts/campus-box-linux/*

@@ -1,0 +1,19 @@
+{
+  "name": "openhw-campus-box",
+  "version": "1.0.0",
+  "description": "Standalone OpenHW Campus Box distribution (Docker Compose, guided installers, setup wizard, Cloud sync, and .exe release builder)",
+  "type": "module",
+  "scripts": {
+    "wizard": "node setup-wizard.mjs",
+    "sync": "node sync-to-cloud.mjs",
+    "build:exe": "node scripts/build-exe.mjs",
+    "test": "node --test campus-box.test.mjs"
+  },
+  "keywords": [
+    "openhw",
+    "campus",
+    "lan",
+    "education"
+  ],
+  "license": "MIT"
+}
