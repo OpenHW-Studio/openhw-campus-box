@@ -122,9 +122,77 @@ jobs:
           name: campus-box-linux
           path: dist/openhw-campus-cli-linux-x64
 
+  build-linux-arm64:
+    name: Test & Build Linux ARM64 Binary (Raspberry Pi)
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout openhw-campus-box
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run unit tests & syntax check
+        run: |
+          npm test
+          bash -n install-campus.sh
+
+      - name: Install SEA build tools (esbuild + postject)
+        run: npm install --no-save esbuild postject
+
+      - name: Build Linux ARM64 SEA binary
+        run: node scripts/build-exe.mjs --target linux-arm64
+
+      - name: Upload Linux ARM64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: campus-box-linux-arm64
+          path: dist/openhw-campus-cli-linux-arm64
+
+  build-macos:
+    name: Test & Build macOS Binary (Apple Silicon)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout openhw-campus-box
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run unit tests & syntax check
+        run: |
+          npm test
+          bash -n install-campus.sh
+
+      - name: Install SEA build tools (esbuild + postject)
+        run: npm install --no-save esbuild postject
+
+      - name: Build macOS ARM64 SEA binary
+        run: node scripts/build-exe.mjs --target darwin-arm64
+
+      - name: Ad-hoc sign & package macOS tarball
+        run: |
+          codesign --sign - dist/openhw-campus-cli-darwin-arm64
+          stage="dist/portable-darwin-arm64"
+          mkdir -p "$stage"
+          cp dist/openhw-campus-cli-darwin-arm64 install-campus.sh docker-compose.yml Caddyfile .env.example README.md "$stage/"
+          tar -czf dist/openhw-campus-box-darwin-arm64.tar.gz -C "$stage" .
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: campus-box-macos
+          path: |
+            dist/openhw-campus-cli-darwin-arm64
+            dist/openhw-campus-box-darwin-arm64.tar.gz
+
   release:
     name: Publish GitHub Release
-    needs: [build-windows, build-linux]
+    needs: [build-windows, build-linux, build-linux-arm64, build-macos]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
@@ -140,3 +208,5 @@ jobs:
           files: |
             artifacts/campus-box-windows/*
             artifacts/campus-box-linux/*
+            artifacts/campus-box-linux-arm64/*
+            artifacts/campus-box-macos/*
