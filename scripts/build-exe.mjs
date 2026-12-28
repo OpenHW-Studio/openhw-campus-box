@@ -80,7 +80,7 @@ export function buildExecutable(options = {}) {
       '--format=cjs',
       `--outfile=${bundlePath}`,
     ],
-    { stdio: 'inherit', cwd: ROOT_DIR }
+    { stdio: 'inherit', cwd: ROOT_DIR, shell: process.platform === 'win32' }
   );
 
   fs.writeFileSync(seaConfigPath, JSON.stringify(seaConfig, null, 2) + '\n', 'utf8');
@@ -106,7 +106,7 @@ export function buildExecutable(options = {}) {
     postjectArgs.push('--macho-segment-name', 'NODE_SEA');
   }
 
-  execFileSync(npxBin, postjectArgs, { stdio: 'inherit', cwd: ROOT_DIR });
+  execFileSync(npxBin, postjectArgs, { stdio: 'inherit', cwd: ROOT_DIR, shell: process.platform === 'win32' });
 
   return {
     dryRun: false,
