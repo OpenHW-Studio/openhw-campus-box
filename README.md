@@ -78,7 +78,11 @@ What it does:
   ```powershell
   .\install-campus.ps1 -NonInteractive -Demo -LanIp 192.168.1.50
   ```
-- **Windows `.exe` Installer:** Download `openhw-campus-box-setup.exe` (or portable `openhw-campus-box-win-x64.zip` with `openhw-campus-cli.exe`) from GitHub Releases.
+- **Windows `.exe` Installer (`v1.0.1`):** Download from the [v1.0.1 GitHub Release](https://github.com/OpenHW-Studio/openhw-campus-box/releases/tag/v1.0.1):
+  - [`openhw-campus-box-setup.exe`](https://github.com/OpenHW-Studio/openhw-campus-box/releases/download/v1.0.1/openhw-campus-box-setup.exe) (Inno Setup installer)
+  - [`openhw-campus-box-win-x64.zip`](https://github.com/OpenHW-Studio/openhw-campus-box/releases/download/v1.0.1/openhw-campus-box-win-x64.zip) (portable bundle with `openhw-campus-cli.exe`)
+  - [`openhw-campus-cli.exe`](https://github.com/OpenHW-Studio/openhw-campus-box/releases/download/v1.0.1/openhw-campus-cli.exe) (standalone Windows CLI)
+  - [`openhw-campus-cli-linux-x64`](https://github.com/OpenHW-Studio/openhw-campus-box/releases/download/v1.0.1/openhw-campus-cli-linux-x64) (standalone Linux x64 CLI)
 
 ---
 
@@ -133,8 +137,9 @@ Successfully synced record IDs are persisted atomically in `campus-sync-state.js
 
 ---
 
-## Testing
+## Testing & Security Checks
 
 ```bash
 npm test
+npm run scan:secrets
 ```

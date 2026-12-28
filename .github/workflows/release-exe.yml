@@ -18,6 +18,10 @@ jobs:
   build-windows:
     name: Build Windows .exe & Installer
     runs-on: windows-latest
+    env:
+      WIN_CERT_PFX: ${{ secrets.WIN_CERT_PFX }}
+      WIN_CERT_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
+      WIN_TIMESTAMP_URL: ${{ vars.WIN_TIMESTAMP_URL || 'http://timestamp.digicert.com' }}
     steps:
       - name: Checkout openhw-campus-box
         uses: actions/checkout@v4
@@ -36,6 +40,21 @@ jobs:
       - name: Build openhw-campus-cli.exe
         run: node scripts/build-exe.mjs --target win-x64
 
+      - name: Sign openhw-campus-cli.exe (optional)
+        if: env.WIN_CERT_PFX != ''
+        shell: pwsh
+        run: |
+          $pfxPath = Join-Path $env:RUNNER_TEMP "campus-codesign.pfx"
+          [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WIN_CERT_PFX))
+          try {
+            $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+            if (-not $signtool) { throw "signtool.exe not found in Windows Kits" }
+            & $signtool sign /f $pfxPath /p $env:WIN_CERT_PASSWORD /fd SHA256 /tr $env:WIN_TIMESTAMP_URL /td SHA256 dist/openhw-campus-cli.exe
+            if ($LASTEXITCODE -ne 0) { throw "signtool failed for openhw-campus-cli.exe" }
+          } finally {
+            Remove-Item $pfxPath -Force -ErrorAction SilentlyContinue
+          }
+
       - name: Create portable Windows ZIP
         shell: pwsh
         run: |
@@ -49,6 +68,21 @@ jobs:
         run: |
           $ver = if ("${{ github.ref_name }}".StartsWith("v")) { "${{ github.ref_name }}".Substring(1) } else { "${{ inputs.version || '1.0.0' }}" }
           iscc "/DMyAppVersion=$ver" scripts/installer.iss
+
+      - name: Sign openhw-campus-box-setup.exe (optional)
+        if: env.WIN_CERT_PFX != ''
+        shell: pwsh
+        run: |
+          $pfxPath = Join-Path $env:RUNNER_TEMP "campus-codesign.pfx"
+          [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WIN_CERT_PFX))
+          try {
+            $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+            if (-not $signtool) { throw "signtool.exe not found in Windows Kits" }
+            & $signtool sign /f $pfxPath /p $env:WIN_CERT_PASSWORD /fd SHA256 /tr $env:WIN_TIMESTAMP_URL /td SHA256 dist/openhw-campus-box-setup.exe
+            if ($LASTEXITCODE -ne 0) { throw "signtool failed for openhw-campus-box-setup.exe" }
+          } finally {
+            Remove-Item $pfxPath -Force -ErrorAction SilentlyContinue
+          }
 
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4

@@ -8,6 +8,7 @@
     "heartbeat": "node heartbeat.mjs",
     "sync": "node sync-to-cloud.mjs",
     "build:exe": "node scripts/build-exe.mjs",
+    "scan:secrets": "node scripts/secret-scan.mjs",
     "test": "node --test campus-box.test.mjs"
   },
   "keywords": [

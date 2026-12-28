@@ -68,10 +68,10 @@ This guide walks teachers, lab coordinators, and school IT staff through setting
   cd openhw-campus-box
   .\install-campus.ps1
   ```
-- **Windows `.exe` Installer:**
-  1. Download `openhw-campus-box-setup.exe` from GitHub Releases and run it.
+- **Windows `.exe` Installer (live [`v1.0.1` release](https://github.com/OpenHW-Studio/openhw-campus-box/releases/tag/v1.0.1)):**
+  1. Download [`openhw-campus-box-setup.exe`](https://github.com/OpenHW-Studio/openhw-campus-box/releases/download/v1.0.1/openhw-campus-box-setup.exe) from GitHub Releases and run it.
   2. Follow the wizard; at the final step, check **Run OpenHW Campus Box Guided Setup** to launch `install-campus.ps1`.
-  3. Alternatively, extract `openhw-campus-box-win-x64.zip` and run `openhw-campus-cli.exe wizard`.
+  3. Alternatively, extract [`openhw-campus-box-win-x64.zip`](https://github.com/OpenHW-Studio/openhw-campus-box/releases/download/v1.0.1/openhw-campus-box-win-x64.zip) and run `openhw-campus-cli.exe wizard` (standalone binaries [`openhw-campus-cli.exe`](https://github.com/OpenHW-Studio/openhw-campus-box/releases/download/v1.0.1/openhw-campus-cli.exe) and [`openhw-campus-cli-linux-x64`](https://github.com/OpenHW-Studio/openhw-campus-box/releases/download/v1.0.1/openhw-campus-cli-linux-x64) are also attached to `v1.0.1`).
 
 ---
 
@@ -166,8 +166,10 @@ When internet connectivity is available, push locally cached grades and submissi
   Outputs `dist/openhw-campus-cli.exe` (or `dist/openhw-campus-cli-linux-x64` on Linux).
 
 ### Automated GitHub Actions Release (`.github/workflows/release-exe.yml`)
-- Push a version tag (`git tag v1.0.0 && git push origin v1.0.0`) or trigger **Actions → Release OpenHW Campus Box (.exe & binaries) → Run workflow**.
+- Latest published release: [`v1.0.1`](https://github.com/OpenHW-Studio/openhw-campus-box/releases/tag/v1.0.1) (`openhw-campus-box-setup.exe`, `openhw-campus-box-win-x64.zip`, `openhw-campus-cli.exe`, `openhw-campus-cli-linux-x64`).
+- Push a version tag (`git tag v1.0.2 && git push origin v1.0.2`) or trigger **Actions → Release OpenHW Campus Box (.exe & binaries) → Run workflow**.
 - The workflow runs `npm test`, builds `openhw-campus-cli.exe`, `openhw-campus-box-win-x64.zip`, `openhw-campus-box-setup.exe` (Inno Setup), and `openhw-campus-cli-linux-x64`, and attaches them to the GitHub Release.
+- Optional Windows Authenticode signing runs automatically if `WIN_CERT_PFX` (base64 PFX) and `WIN_CERT_PASSWORD` repository secrets are configured.
 
 ---
 
